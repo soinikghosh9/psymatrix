@@ -1,7 +1,7 @@
 {
  "structure_live": {
-  "dsp_ms_per_hop": 0.383,
-  "realtime_factor": 27.3,
+  "dsp_ms_per_hop": 0.622,
+  "realtime_factor": 16.8,
   "onset_vs_all_events_F": {
    "f": 0.812933025404157,
    "p": 0.9943502824858758,
@@ -13,11 +13,11 @@
    "r": 1
   },
   "beat_F_after_8s": {
-   "f": 0.6877828054298641,
-   "p": 0.6909090909090909,
-   "r": 0.6846846846846847
+   "f": 0.6757990867579909,
+   "p": 0.6851851851851852,
+   "r": 0.6666666666666666
   },
-  "bpm_median_after_20s": 119.90998077392578,
+  "bpm_median_after_20s": 119.92169952392578,
   "key_at_section_ends": [
    {
     "truth": "Cmaj",

@@ -106,6 +106,8 @@ Real music, public annotations, scored with [mir_eval](https://github.com/mir-ev
 95% bootstrap CIs (10,000 resamples). Δ is the paired per-file difference against librosa on the same files:
 mean [95% CI], then on how many files Psymatrix is better/worse.
 
+Table produced by commit 277c452 (v1 DSP) on the full sets; HEAD no longer reproduces it (see "v2 changes" below).
+
 | Dataset (files) | Task, metric | Psymatrix live (causal) | Psymatrix offline TrackMap | librosa 1.0.1 defaults | Δ best Psymatrix − librosa |
 |---|---|---|---|---|---|
 | Leveau (17) | onsets, F (±50 ms) | **0.762** [0.658, 0.847] | — | 0.654 [0.558, 0.738] | live +0.108 [+0.050, +0.178] |
@@ -168,6 +170,64 @@ Reproduce: `bash bench/fetch_datasets.sh <dir>`, `py -3.12 -m venv bench/.venv`,
 `bench/.venv/Scripts/pip install mir_eval librosa soxr soundfile scipy`, bundle the harness with
 `app/node_modules/.bin/esbuild bench/psym_extract.ts --bundle --platform=node --outfile=bench/.psym_extract.cjs`,
 then `python bench/run_bench.py <dir>` and `python bench/score_bench.py <dir>`.
+
+#### v2 changes (test split only, 2026-12-16)
+
+Three DSP changes were tuned on a fixed 30% dev split and scored once on the held-out 70% test split
+(`bench/splits/`, seed 20261215, stratified by Ballroom style, GTZAN genre and GiantSteps+ mode). Table: v1
+(commit 277c452) against v2 (commit 022db89) on the same test files, paired. Full rows in
+[bench/results_test_v1_vs_v2final.md](bench/results_test_v1_vs_v2final.md).
+
+1. Chroma from spectral peaks only (local maxima above 10% of the frame maximum), not every FFT bin. The live key uses
+   it, and the TrackMap gets a file-level key from one Krumhansl-Kessler match on the chroma averaged over the file.
+2. Tempo (offline and live) from an autocorrelation with harmonic support, ac(L) + ac(2L) + ½ac(3L), on the
+   kick/snare envelope plus broadband flux above its 1 s mean.
+3. Beat phase (offline DP, live comb) keeps the kick/snare envelope alone.
+
+| Test set (files) | Task, metric | v1 | v2 | Δ v2 − v1 [95% CI] | v2 vs librosa, Δ [95% CI] |
+|---|---|---|---|---|---|
+| Ballroom (488) | offline beats, F | 0.730 | **0.784** | +0.054 [+0.037, +0.071] | +0.068 [+0.038, +0.097] |
+| Ballroom (488) | offline beats, CMLt | 0.510 | 0.625 | +0.115 [+0.081, +0.148] | +0.082 [+0.043, +0.121] |
+| Ballroom (488) | offline tempo, Acc1 | 0.564 | **0.715** | +0.152 [+0.115, +0.191] | +0.053 [+0.014, +0.090] |
+| Ballroom (488) | live beats, F | 0.638 | 0.675 | +0.038 [+0.025, +0.050] | −0.041 [−0.066, −0.015] |
+| Ballroom (488) | live tempo, Acc1 | 0.559 | 0.664 | +0.105 [+0.066, +0.145] | +0.002 [−0.037, +0.039] |
+| GTZAN (698) | offline beats, F | 0.688 | 0.733 | +0.046 [+0.031, +0.061] | −0.030 [−0.055, −0.006] |
+| GTZAN (698) | offline beats, AMLt | 0.741 | 0.838 | +0.097 [+0.076, +0.120] | +0.031 [+0.011, +0.051] |
+| GTZAN (698) | offline tempo, Acc1 | 0.610 | **0.719** | +0.109 [+0.077, +0.140] | +0.042 [+0.016, +0.067] |
+| GTZAN (698) | live beats, F | 0.620 | 0.646 | +0.026 [+0.016, +0.036] | −0.118 [−0.139, −0.097] |
+| GTZAN (698) | live tempo, Acc1 | 0.592 | 0.682 | +0.090 [+0.057, +0.123] | +0.004 [−0.024, +0.033] |
+| GiantSteps+ (333) | key, weighted: file-level (v2) vs live majority (v1) | 0.428 | 0.595 | +0.167 [+0.123, +0.211] | −0.019 [−0.070, +0.031] |
+| GiantSteps+ (333) | key, exact: file-level | 0.300 | 0.486 | +0.186 [+0.138, +0.237] | −0.066 [−0.126, −0.006] |
+| GiantSteps+ (333) | key, weighted: live majority (front end only) | 0.428 | 0.559 | +0.131 [+0.089, +0.172] | −0.056 [−0.107, −0.003] |
+| Leveau (12) | live onsets, F | 0.750 | 0.750 | 0 (onset path unchanged) | +0.106 [+0.042, +0.189] |
+
+librosa on the same test files: Ballroom beat F 0.716, Acc1 0.662; GTZAN beat F 0.763, Acc1 0.678; key 0.614 weighted,
+0.553 exact. What changed. Offline tempo now beats librosa on both sets. Offline beats beat librosa on Ballroom and
+still trail it on GTZAN F (−0.030). The file-level key reaches librosa-chroma + KK on the weighted score (no
+significant difference) but is still behind on exact keys. The live tracker gained on both sets but stays well below
+the offline systems.
+
+Caveats.
+- The split was made after the full-set failure analysis (README table above) had been seen, so dev and test files
+  were both looked at in aggregate before v2. Only the dev files were used to choose changes and settings.
+- Key was tuned and tested only on GiantSteps+ (EDM, mostly minor). Classical and pop keys are untested.
+- Synthetic `npm run validate` is unchanged except the live beat F on `structure.wav`, which goes from 0.688 to
+  0.676 (about one beat).
+- Peak-picked chroma also feeds the visuals, the live novelty and the section self-similarity. Those were not
+  checked in the app.
+
+Tried and rejected on dev (never scored on test; dev numbers only):
+- Broadband flux inside the beat DP. Dev F was 0.807 / 0.789 against 0.770 / 0.745 kept, but off-beat hats took
+  over the phase in the synthetic A sections (F 0.50 → 0.02).
+- For key: tuning estimate, log compression, whitening, bass weighting, Temperley profiles and interpolated peak
+  frequency.
+- For tempo and beats: a 70 BPM floor, a smoothed DP onset and DP tightness 50/200.
+- For the live tracker: PLL gain, comb decay, switch count and tolerance.
+
+Still weak: GTZAN hip-hop, metal and pop beats, where the offline tracker locks to the wrong phase more often than
+librosa does (dev F 0.735 / 0.668 / 0.747 against 0.873 / 0.775 / 0.820).
+Reproduce: `python bench/make_splits.py <dir>`, `python bench/dev_run.py <dir> <tag> <datasets> --split test`,
+`python bench/score_bench.py <dir> --compare v1 <tag> --split test`.
 
 ## Licence
 

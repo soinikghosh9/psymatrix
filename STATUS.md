@@ -379,3 +379,20 @@ User: every song looked the same, fast or slow. Cause: the figures used fixed ti
 - Line endings: originals mixed CRLF/LF; restored files are LF. With that difference, STATUS.md matches its pre-delete
   byte count exactly (30093); PLAN.md and start.cmd match theirs; all 15 large files match the pre-delete size list.
 - Not recoverable: git history (never pushed; `git init` not redone), `ggg.txt`.
+
+## v2 analysis improvements (2026-12-16) — handoff
+- Done: splits (`bench/splits/`, aa9ce70); DSP v2 (6e855d8): peak-picked chroma + file-level key in TrackMap,
+  harmonic tempo ACF on kick/snare env + broadband flux (offline and live), phase keeps kick/snare env;
+  scorer `--compare --split` with paired vs-librosa row (022db89). README "v2 changes" has the test-split table.
+- Test split (scored once, all three changes kept): offline tempo Acc1 Ballroom 0.564 -> 0.715, GTZAN 0.610 -> 0.719
+  (both now above librosa); offline beat F 0.730 -> 0.784 / 0.688 -> 0.733 (GTZAN still -0.030 vs librosa);
+  live beat F +0.038 / +0.026, live Acc1 +0.105 / +0.090; key weighted 0.428 -> 0.595 file-level (librosa 0.614,
+  n.s.), exact 0.300 -> 0.486 (librosa 0.553). Leveau onsets unchanged (0.750).
+- Checks: `npm run validate` same as v1 except live beat F on structure.wav 0.688 -> 0.676; `npm run build` ok;
+  DSP 0.62 ms/hop.
+- Rejected on dev (list in README): broadband flux in the DP (better on dev, breaks the synthetic off-beat-hat case).
+- Tools: `bench/dev_run.py <root> <tag> <ds...> --split dev|test [--dump]` (cache `bench/cache/v2/<tag>/`, features
+  `bench/cache/feat/`, ~600 MB), `bench/proto/*` (dev-only prototypes on dumped features).
+- Next: PLAN.md "v3: analysis roadmap" (downbeats/metre and a bar-pointer live tracker first). Drum-heavy GTZAN
+  phase errors remain. Not checked in the app: visuals/novelty/sections with the peak-picked chroma.
+- Not pushed.
