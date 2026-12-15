@@ -19,6 +19,10 @@ const ex = new FeatureExtractor({ sampleRate: sr });
 const Ls = new Float32Array(N_SHORT), Rs = new Float32Array(N_SHORT), long = new Float32Array(N_LONG);
 const onsets: number[] = [], beats: number[] = [], bpm: number[] = [], bpmT: number[] = [];
 const keyVotes = new Float64Array(24);
+// optional per-hop feature dump for offline prototyping (PSYM_DUMP=<path>): float32 rows of DUMP_IDX
+const DUMP_IDX = [F.TIME, F.LUFS, F.LEVEL, F.FLUX, F.KICK, F.SNARE, F.HAT, F.BEAT_ENV, ...Array.from({ length: 12 }, (_, i) => F.CHROMA + i)];
+const dumpPath = process.env.PSYM_DUMP;
+const dump: number[] = [];
 let lastKey = -1;
 const t0 = performance.now();
 for (let end = N_LONG; end <= n; end += HOP) {
@@ -31,7 +35,9 @@ for (let end = N_LONG; end <= n; end += HOP) {
   bpm.push(f[F.BPM]); bpmT.push(t);
   lastKey = f[F.KEY] + (f[F.MODE] ? 0 : 12);
   keyVotes[lastKey] += 1;
+  if (dumpPath) for (const i of DUMP_IDX) dump.push(f[i]);
 }
+if (dumpPath) writeFileSync(dumpPath, Buffer.from(Float32Array.from(dump).buffer));
 const liveMs = performance.now() - t0;
 const t1 = performance.now();
 const map = analyse(L, R, sr, () => {});
@@ -50,5 +56,5 @@ writeFileSync(outPath, JSON.stringify({
     key_majority: keyMaj, key_last: lastKey, // 0-11 major C..B, 12-23 minor
     ms: liveMs,
   },
-  offline: { bpm: map.bpm, beats: map.beats, downbeats: map.downbeats, ms: offMs },
+  offline: { bpm: map.bpm, beats: map.beats, downbeats: map.downbeats, key: map.key ?? -1, ms: offMs },
 }));

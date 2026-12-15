@@ -13,6 +13,35 @@ const BAND_EDGES = [20, 60, 250, 500, 2000, 4000, 16000];
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const db = (p: number) => 10 * Math.log10(p + 1e-12);
 
+// z-scored, unit-norm KK profiles (major, minor)
+const PROFILES = [KK_MAJOR, KK_MINOR].map((prof) => {
+  const m = prof.reduce((a, b) => a + b) / 12;
+  const z = prof.map((v) => v - m);
+  const n = Math.hypot(...z);
+  return Float32Array.from(z.map((v) => v / n));
+});
+
+/** Krumhansl-Kessler key of a 12-bin chroma (Pearson correlation over 24 keys). mode 1 = major, 0 = minor. */
+export function keyOfChroma(c: ArrayLike<number>): { key: number; mode: number; conf: number } {
+  let m = 0;
+  for (let i = 0; i < 12; i++) m += c[i];
+  m /= 12;
+  let nrm = 0;
+  for (let i = 0; i < 12; i++) nrm += (c[i] - m) ** 2;
+  nrm = Math.sqrt(nrm) + 1e-9;
+  let best = -2, second = -2, bk = 0, bm = 1;
+  for (let mode = 0; mode < 2; mode++) {
+    const prof = PROFILES[mode];
+    for (let k = 0; k < 12; k++) {
+      let r = 0;
+      for (let i = 0; i < 12; i++) r += ((c[i] - m) / nrm) * prof[(i - k + 12) % 12];
+      if (r > best) { second = best; best = r; bk = k; bm = mode === 0 ? 1 : 0; }
+      else if (r > second) second = r;
+    }
+  }
+  return { key: bk, mode: bm, conf: clamp01((best - second) * 5) * clamp01(best) };
+}
+
 // Transposed direct-form II biquad.
 class Biquad {
   z1 = 0;
@@ -138,8 +167,10 @@ export class FeatureExtractor {
 
   // tempo
   private oenv: Float32Array;
+  private penv: Float32Array;
   private oIdx = 0;
   private oMean = 0;
+  private fMean = 0;
   private bpm = 120;
   private bpmCand = 120;
   private bpmCandCount = 0;
@@ -160,7 +191,6 @@ export class FeatureExtractor {
   private keyConf = 0;
   private consonance = 1;
   private interval = 0;
-  private profiles: Float32Array[];
 
   // novelty
   private novShort = new Float32Array(N_LOG + 12);
@@ -207,6 +237,7 @@ export class FeatureExtractor {
     this.kHighLo = Math.round(6000 / this.binHzS);
 
     this.oenv = new Float32Array(512);
+    this.penv = new Float32Array(512);
 
     this.pcOfBin = new Int8Array(N_LONG / 2 + 1).fill(-1);
     for (let k = 1; k <= N_LONG / 2; k++) {
@@ -214,13 +245,6 @@ export class FeatureExtractor {
       if (f < 55 || f > 5000) continue;
       const midi = 69 + 12 * Math.log2(f / 440);
       this.pcOfBin[k] = ((Math.round(midi) % 12) + 12) % 12;
-    }
-    this.profiles = [];
-    for (const prof of [KK_MAJOR, KK_MINOR]) {
-      const m = prof.reduce((a, b) => a + b) / 12;
-      const z = prof.map((v) => v - m);
-      const n = Math.hypot(...z);
-      this.profiles.push(Float32Array.from(z.map((v) => v / n)));
     }
   }
 
@@ -358,7 +382,11 @@ export class FeatureExtractor {
     const be = full.s * 0.15 + low.s * 1.5 + mid.s * 0.8;
     this.oMean += (dt / 1.0) * (be - this.oMean);
     const oe = Math.max(0, be - this.oMean);
-    this.oenv[this.oIdx++ % this.oenv.length] = oe;
+    // tempo also sees broadband flux above its 1 s mean, so beats without a kick count; phase uses the kick/snare
+    // envelope alone, because off-beat hats in the broadband flux would capture it
+    this.fMean += (dt / 1.0) * (full.s - this.fMean);
+    this.penv[this.oIdx % this.penv.length] = oe;
+    this.oenv[this.oIdx++ % this.oenv.length] = oe + 0.5 * Math.max(0, full.s - this.fMean);
     o[F.BEAT_ENV] = oe;
     if (this.hopCount % 8 === 0) this.updateTempo();
     const beatLen = (this.fr * 60) / this.bpm; // frames per beat
@@ -430,9 +458,11 @@ export class FeatureExtractor {
     let e0 = 0;
     for (let i = 0; i < n; i++) e0 += x[i] * x[i];
     if (e0 < 1e-9) { this.beatConf *= 0.9; return; }
-    const ac = new Float32Array(lagMax + 2);
+    // lags up to 3x the slowest beat, for the harmonic support below
+    const acN = Math.min(n - 1, 3 * lagMax + 1);
+    const ac = new Float32Array(acN + 1);
     let acMean = 0;
-    for (let L = lagMin; L <= lagMax + 1; L++) {
+    for (let L = lagMin; L <= acN; L++) {
       let s = 0;
       for (let i = L; i < n; i++) s += x[i] * x[i - L];
       ac[L] = s / (n - L);
@@ -443,9 +473,8 @@ export class FeatureExtractor {
     for (let L = lagMin; L <= lagMax; L++) {
       const bpm = (60 * fr) / L;
       const z = Math.log2(bpm / 120) / 0.9;
-      // also reward the double period (bar-level periodicity) so tempo octave errors are less likely
-      const L2 = Math.min(lagMax + 1, 2 * L);
-      const v = (ac[L] + 0.5 * (L2 <= lagMax + 1 ? ac[L2] || 0 : 0)) * Math.exp(-0.5 * z * z);
+      // harmonic support from 2L and 3L: the beat level that also explains the bar wins over sub-beats and bars
+      const v = (ac[L] + (ac[2 * L] || 0) + 0.5 * (ac[3 * L] || 0)) * Math.exp(-0.5 * z * z);
       if (v > bestV) { bestV = v; best = L; }
     }
     let lag = best;
@@ -469,6 +498,7 @@ export class FeatureExtractor {
     }
 
     // phase: comb filter over the window finds frames since the last beat
+    for (let i = 0; i < n; i++) x[i] = this.penv[(end + i) % n];
     const P = (60 * fr) / this.bpm;
     const Pi = Math.round(P);
     let bestOff = 0, bestS = -1;
@@ -493,12 +523,17 @@ export class FeatureExtractor {
     const norm = 4 / N_LONG;
     for (let k = 0; k <= half; k++) mag[k] = Math.hypot(re[k], im[k]) * norm;
 
-    // chroma
+    // chroma from spectral peaks only: summing every bin lets window leakage and the dense low-frequency bins
+    // (5.9 Hz wide, wider than a semitone below ~100 Hz) smear energy into neighbouring pitch classes
     const c = this.chroma;
     c.fill(0);
-    for (let k = 1; k <= half; k++) {
+    let pmax = 0;
+    for (let k = 1; k < half; k++) if (this.pcOfBin[k] >= 0 && mag[k] > pmax) pmax = mag[k];
+    const pthr = 0.1 * pmax;
+    for (let k = 1; k < half; k++) {
       const pc = this.pcOfBin[k];
-      if (pc >= 0) c[pc] += mag[k];
+      const v = mag[k];
+      if (pc >= 0 && v > pthr && v > mag[k - 1] && v >= mag[k + 1]) c[pc] += v;
     }
     let cmax = 0;
     for (let i = 0; i < 12; i++) cmax = Math.max(cmax, c[i]);
@@ -511,25 +546,10 @@ export class FeatureExtractor {
     }
 
     // key (Krumhansl-Kessler, Pearson correlation over 24 keys)
-    let m = 0;
-    for (let i = 0; i < 12; i++) m += this.chromaLong[i];
-    m /= 12;
-    let nrm = 0;
-    for (let i = 0; i < 12; i++) nrm += (this.chromaLong[i] - m) ** 2;
-    nrm = Math.sqrt(nrm) + 1e-9;
-    let best = -2, second = -2, bk = 0, bm = 1;
-    for (let mode = 0; mode < 2; mode++) {
-      const prof = this.profiles[mode];
-      for (let k = 0; k < 12; k++) {
-        let r = 0;
-        for (let i = 0; i < 12; i++) r += ((this.chromaLong[i] - m) / nrm) * prof[(i - k + 12) % 12];
-        if (r > best) { second = best; best = r; bk = k; bm = mode === 0 ? 1 : 0; }
-        else if (r > second) second = r;
-      }
-    }
-    this.key = bk;
-    this.mode = bm;
-    this.keyConf = clamp01((best - second) * 5) * clamp01(best);
+    const kr = keyOfChroma(this.chromaLong);
+    this.key = kr.key;
+    this.mode = kr.mode;
+    this.keyConf = kr.conf;
 
     // interval & consonance between the two strongest pitch classes
     let i1 = 0;

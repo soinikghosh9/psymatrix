@@ -6,8 +6,11 @@ Mean with 95% bootstrap CI (10,000 resamples over files, seed 0); paired differe
 Wilcoxon signed-rank p (continuous scores) or exact McNemar p (binary tempo accuracy).
 
 usage: python score_bench.py <datasets_root>
+       python score_bench.py <datasets_root> --compare OLD NEW --split dev|test [dataset ...]
+         paired OLD vs NEW Psymatrix code on one split (bench/splits/); a tag is 'v1' (the original full run in
+         cache/<dataset>/) or a dev_run.py tag (cache/v2/<tag>/<dataset>/). Writes results_<split>_<OLD>_vs_<NEW>.md.
 """
-import json, sys
+import argparse, json, sys
 from pathlib import Path
 
 import mir_eval
@@ -80,8 +83,81 @@ def score_file(task, ref, est):
         return {'weighted': w, 'correct': float(w == 1.0)}  # enharmonic-safe (Db == C#)
 
 
+PSYM_SYSTEMS = {
+    'beats': {'live': lambda p: p['live']['beats'], 'offline': lambda p: p['offline']['beats']},
+    'tempo': {'live': lambda p: p['live']['bpm_median_second_half'], 'offline': lambda p: p['offline']['bpm']},
+    'onsets': {'live': lambda p: p['live']['onsets']},
+    # v1 had no offline key: the file-level key of OLD=v1 falls back to the live majority (the v1 headline)
+    'key': {'live_majority': lambda p: p['live']['key_majority_name'],
+            'file': lambda p: p['offline'].get('key_name', p['live']['key_majority_name'])},
+}
+
+
+def compare(root, old, new, split, datasets):
+    def load(tag, ds, tid):
+        f = CACHE / ds / f'{tid}.json' if tag == 'v1' else CACHE / 'v2' / tag / ds / f'{tid}.json'
+        return json.loads(f.read_text()) if f.exists() else None
+    md = [f'# {old} vs {new} on the {split} split (paired over files; 95% bootstrap CI; '
+          f'Wilcoxon p, or exact McNemar p for tempo accuracy)\n']
+    out = {}
+    for ds in datasets:
+        ids = set(json.loads((HERE / 'splits' / f'{ds}.json').read_text())[split])
+        items = [it for it in LOADERS[ds](root) if it['id'] in ids]
+        for task in [t for t in ('beats', 'tempo', 'onsets', 'key') if t in items[0]['ref']]:
+            per = {}  # (system, tag) -> metric -> list
+            n = 0
+            for it in items:
+                ref = it['ref'][task]
+                co, cn, cl = load(old, ds, it['id']), load(new, ds, it['id']), load('v1', ds, it['id'])
+                if ref is None or co is None or cn is None or cl is None:
+                    continue
+                n += 1
+                for sysname, get in PSYM_SYSTEMS[task].items():
+                    for tag, c in ((old, co), (new, cn)):
+                        for m, v in score_file(task, ref, get(c['psym'])).items():
+                            per.setdefault((sysname, tag), {}).setdefault(m, []).append(v)
+                lib = systems_for(task, cl)
+                lk = 'librosa_chroma_kk' if task == 'key' else 'librosa'
+                for m, v in score_file(task, ref, lib[lk]).items():
+                    per.setdefault(('librosa', 'v1'), {}).setdefault(m, []).append(v)
+            md.append(f'\n#### {ds} / {task} ({split}, N = {n} of {len(items)} files)\n')
+            metrics = list(per[('librosa', 'v1')])
+            md.append('| system | ' + ' | '.join(metrics) + ' |')
+            md.append('|---|' + '---|' * len(metrics))
+            res = {}
+            for sysname in PSYM_SYSTEMS[task]:
+                cells_o, cells_n, cells_d = [], [], []
+                for m in metrics:
+                    a, b = per[(sysname, old)][m], per[(sysname, new)][m]
+                    eo, en = boot_ci(a), boot_ci(b)
+                    d = paired(b, a, binary=task == 'tempo')
+                    res[f'{sysname}/{m}'] = {'old': eo, 'new': en, 'new_minus_old': d}
+                    cells_o.append(f'{eo[0]:.3f} [{eo[1]:.3f}, {eo[2]:.3f}]')
+                    cells_n.append(f'{en[0]:.3f} [{en[1]:.3f}, {en[2]:.3f}]')
+                    cells_d.append(f"{d['diff']:+.3f} [{d['ci'][0]:+.3f}, {d['ci'][1]:+.3f}], p={d['p']:.2g}, "
+                                   f"{d['better']}/{d['worse']}")
+                md.append(f'| {sysname} {old} | ' + ' | '.join(cells_o) + ' |')
+                md.append(f'| {sysname} {new} | ' + ' | '.join(cells_n) + ' |')
+                md.append(f'| {sysname} Δ new−old, better/worse | ' + ' | '.join(cells_d) + ' |')
+            lv = [boot_ci(per[('librosa', 'v1')][m]) for m in metrics]
+            md.append('| librosa (reference) | ' + ' | '.join(f'{e[0]:.3f} [{e[1]:.3f}, {e[2]:.3f}]' for e in lv) + ' |')
+            out[f'{ds}/{task}'] = {'n': n, 'results': res}
+    stem = f'results_{split}_{old}_vs_{new}'
+    (HERE / f'{stem}.json').write_text(json.dumps(out, indent=1), encoding='utf-8')
+    (HERE / f'{stem}.md').write_text('\n'.join(md) + '\n', encoding='utf-8')
+    print('\n'.join(md))
+
+
 def main():
-    root = Path(sys.argv[1])
+    ap = argparse.ArgumentParser()
+    ap.add_argument('root')
+    ap.add_argument('datasets', nargs='*')
+    ap.add_argument('--compare', nargs=2, metavar=('OLD', 'NEW'))
+    ap.add_argument('--split', choices=['dev', 'test'])
+    a = ap.parse_args()
+    root = Path(a.root)
+    if a.compare:
+        return compare(root, *a.compare, a.split, a.datasets or ['ballroom', 'gtzan', 'giantsteps_key', 'leveau'])
     out, md = {}, []
     for ds, loader in LOADERS.items():
         items = loader(root)

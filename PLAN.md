@@ -196,3 +196,58 @@ Validation, against the research standard (each item gets a number in STATUS.md 
 - Faraday onset Γ_c is within 15% of Kumar-Tuckerman linear theory for the chosen fluid and depth.
 - Side-by-side frames are compared with reference photographs at matched frequency (Chladni plates, Cymascope water).
 - Budget: every look at 60 fps or more on the Intel iGPU at 0.75 render scale.
+
+## v3: analysis roadmap (planned 2026-12-15)
+
+Scope: spectral reasoning, signal processing, audio understanding and spatial analysis. Each item names the number
+that decides whether it ships. Datasets already on disk are Ballroom, GTZAN, Leveau and GiantSteps Key (`bench/`).
+Anything marked *download* needs the user's OK first. Same protocol as v2: tune on the dev split only, score test
+once per kept candidate, keep the old code when test does not improve, and stay within ~1 ms DSP per hop.
+
+### Spectral reasoning (better spectra, shared by every feature)
+1. **Instantaneous-frequency (reassigned) peaks.** The phase advance between consecutive 8192-pt frames gives each
+   peak's frequency well below the 5.9 Hz bin width. Chroma, the top-3 peaks and the plate drive all gain sub-bin
+   accuracy below 100 Hz, where a bin is wider than a semitone. Test: GiantSteps key (dev, then test) and synthetic
+   tones of known frequency (median cents error).
+2. **Causal harmonic/percussive split.** A median filter across frequency on the current frame, plus a short median
+   over time, gives soft H/P masks. H feeds chroma and pitch; P feeds onsets and beats. Test: key, beat F and
+   Leveau onset F must not drop.
+3. **Multi-pitch salience and chords.** Harmonic summation over the reassigned peaks gives a pitch salience. Match it
+   to triad and seventh templates and smooth offline with an HMM/Viterbi, so chords go into the TrackMap. Test: needs
+   a chord set (*download*: Isophonics or Billboard annotations, with audio we can legally obtain).
+4. **Tuning estimate.** v2 found no gain on GiantSteps with bin-level peaks. Retry once (1) has landed.
+
+### Signal processing (rhythm and events)
+5. **Downbeats and metre.** The TrackMap assumes 4/4. Choose 3 or 4 beats per bar from the beat-synchronous
+   low-band and chroma-change periodicity. Test: Ballroom downbeat F (beat numbers are already in the CPJKU
+   annotations) and waltz versus non-waltz metre accuracy.
+6. **Live beat tracker as a causal bar-pointer filter.** Replace ACF + PLL with a particle or forward filter over
+   (tempo, phase), in the style of Krebs et al. 2015. This targets the steady-state period and phase errors (live
+   F 0.63). Test: live beat F and AMLt on dev, then test.
+7. **Onset detection.** Adaptive whitening (Stowell & Plumbley) for soft onsets such as bowed strings and voice.
+   Leveau has only 17 files, so a larger onset set is needed (*download*: the Böck onset set).
+8. **Loudness check.** Run the live BS.1770 path against pyloudnorm on dev files and on the EBU Tech 3341 test
+   signals (synthesised locally). Target: within 0.5 LU.
+
+### Audio understanding
+9. **Structure.** Score section boundaries (hit rate at ±0.5 s and ±3 s, mir_eval.segment). *Download*: Harmonix
+   or SALAMI annotations; audio availability decides which.
+10. **Vocal activity.** Use a frame-level voice detector to drive a "voice" visual layer. Test: Jamendo VAD
+    (*download*, CC audio).
+11. **Genre and mood tags.** Score the existing MusiCNN tags on GTZAN genre (on disk), using an artist-filtered split
+    because GTZAN repeats tracks and artists (Sturm 2013). Report accuracy only with that caveat.
+
+### Spatial analysis (stereo now; FOA/binaural later)
+12. **Per-band stereo image.** Per log band, compute ILD, inter-channel coherence and mid/side ratio. Build an
+    azimuth histogram from per-bin pan indices (ADRess-style, Barry & Lawlor 2004), so the visuals know where
+    sources sit and not only how wide the mix is. Test: synthetic mixes with known pan positions (median azimuth
+    error, per-source recall). Then MUSDB18 stems (*download*): estimated pan per stem against the stem's own ILD.
+13. **Direct/ambient split.** Use an inter-channel coherence-based primary/ambient decomposition to get a
+    reverb/ambience amount. Test: synthetic dry sources convolved with known-RT60 impulse responses (correlation
+    with DRR).
+14. **First-order ambisonics input (Meta Reality Labs relevance).** Estimate direction of arrival from the
+    pseudo-intensity vector per time-frequency bin, giving sound-source azimuth/elevation for 3D visuals. Test:
+    synthetic FOA scenes, then STARSS23 (*download*): DOA error and localisation recall at 20°.
+
+Order: 5 and 6 first (data on disk, largest remaining gaps), then 1, 2 and 12 (no download), then the rest as
+datasets are approved.

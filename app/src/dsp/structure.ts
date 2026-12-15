@@ -4,13 +4,14 @@
 
 import { F, HOP, N_LOG, N_LONG, N_SHORT } from '../audio/layout';
 import type { Section, TrackMap } from '../ai/trackmap';
-import { FeatureExtractor } from './extractor';
+import { FeatureExtractor, keyOfChroma } from './extractor';
 
 export function analyse(Lc: Float32Array, Rc: Float32Array, sr: number, progress: (p: number) => void): TrackMap {
   const ex = new FeatureExtractor({ sampleRate: sr, light: true });
   const nHops = Math.floor((Lc.length - N_SHORT) / HOP);
   const fr = sr / HOP;
-  const onset = new Float32Array(nHops);
+  const env = new Float32Array(nHops);
+  const flux = new Float32Array(nHops);
   const kick = new Float32Array(nHops);
   const lufs = new Float32Array(nHops);
   const centroid = new Float32Array(nHops);
@@ -25,7 +26,8 @@ export function analyse(Lc: Float32Array, Rc: Float32Array, sr: number, progress
     long.fill(0);
     for (let i = ls; i < end; i++) long[N_LONG - (end - i)] = (Lc[i] + Rc[i]) * 0.5;
     const o = ex.process(Ls, Rs, long, (end - N_SHORT / 2) / sr);
-    onset[h] = o[F.BEAT_ENV];
+    env[h] = o[F.BEAT_ENV];
+    flux[h] = o[F.FLUX];
     kick[h] = o[F.KICK];
     lufs[h] = o[F.LUFS];
     centroid[h] = o[F.CENTROID];
@@ -33,22 +35,55 @@ export function analyse(Lc: Float32Array, Rc: Float32Array, sr: number, progress
     timbre.set(o.subarray(F.LOG32, F.LOG32 + N_LOG), h * N_LOG);
     if (h % 2000 === 0) progress(0.8 * (h / nHops));
   }
+  // ---- file-level key: one KK match on the chroma averaged over non-silent frames ----
+  const cMean = new Float64Array(12);
+  for (let h = 0; h < nHops; h++) {
+    let mx = 0;
+    for (let i = 0; i < 12; i++) mx = Math.max(mx, chroma[h * 12 + i]);
+    if (mx > 0) for (let i = 0; i < 12; i++) cMean[i] += chroma[h * 12 + i];
+  }
+  const kr = keyOfChroma(cMean);
+  const key = kr.key + (kr.mode ? 0 : 12);
   const tOf = (h: number) => (h * HOP + N_SHORT / 2) / sr;
 
-  // ---- global tempo: onset autocorrelation with a log-Gaussian prior around 120 BPM ----
-  const om = onset.reduce((a, b) => a + b, 0) / nHops;
-  const oc = onset.map((v) => v - om);
+  // ---- tempo envelope: kick/snare-weighted live envelope plus broadband flux above its 1 s moving mean, each
+  // scaled to unit std; the broadband part keeps the beats that carry no kick (waltz 2-3, off-kick hip-hop).
+  // Beat phase (DP) and downbeats keep the kick/snare envelope: off-beat hats in the broadband flux capture it ----
+  const std = (x: Float32Array) => {
+    const m = x.reduce((a, b) => a + b, 0) / x.length;
+    return Math.sqrt(x.reduce((a, b) => a + (b - m) ** 2, 0) / x.length) + 1e-9;
+  };
+  const sE = std(env), sF = std(flux);
+  const W = Math.round(fr); // ~1 s box, centred
+  const tenv = new Float32Array(nHops);
+  let run = 0;
+  for (let i = 0; i < Math.min(nHops, W - (W >> 1)); i++) run += flux[i];
+  for (let h = 0; h < nHops; h++) {
+    const add = h + W - (W >> 1), drop = h - (W >> 1) - 1;
+    if (h > 0 && add - 1 < nHops) run += flux[add - 1];
+    if (drop >= 0) run -= flux[drop];
+    tenv[h] = env[h] / sE + Math.max(0, flux[h] - run / W) / sF;
+  }
+
+  // ---- global tempo: onset autocorrelation with harmonic support (lags 2L, 3L, so the beat level that also
+  // explains the bar is preferred over a sub-beat or a whole bar) and a log-Gaussian prior around 120 BPM ----
+  const om = tenv.reduce((a, b) => a + b, 0) / nHops;
+  const oc = tenv.map((v) => v - om);
   const lagMin = Math.floor((fr * 60) / 200), lagMax = Math.ceil((fr * 60) / 55);
-  let bestLag = lagMin, bestV = -Infinity;
-  for (let L = lagMin; L <= lagMax; L++) {
+  const ac = new Float64Array(3 * lagMax + 1);
+  for (let L = lagMin; L <= 3 * lagMax && L < nHops; L++) {
     let s = 0;
     for (let i = L; i < nHops; i++) s += oc[i] * oc[i - L];
-    s /= nHops - L;
+    ac[L] = s / (nHops - L);
+  }
+  let bestLag = lagMin, bestV = -Infinity;
+  for (let L = lagMin; L <= lagMax; L++) {
     const z = Math.log2((60 * fr) / L / 120) / 0.9;
-    const v = s * Math.exp(-0.5 * z * z);
+    const v = (ac[L] + ac[2 * L] + 0.5 * ac[3 * L]) * Math.exp(-0.5 * z * z);
     if (v > bestV) { bestV = v; bestLag = L; }
   }
   const period = bestLag;
+  const onset = env;
   const bpm = (60 * fr) / period;
   progress(0.85);
 
@@ -196,5 +231,5 @@ export function analyse(Lc: Float32Array, Rc: Float32Array, sr: number, progress
     values.push(Math.max(0, Math.min(1, (m - (p95 - 30)) / 30)));
   }
   progress(1);
-  return { source: 'browser', duration: dur, bpm, beats, downbeats, sections, energy: { hop: step / fr, values } };
+  return { source: 'browser', duration: dur, bpm, key, beats, downbeats, sections, energy: { hop: step / fr, values } };
 }

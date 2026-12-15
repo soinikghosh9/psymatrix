@@ -13,6 +13,7 @@ export interface TrackMap {
   source: 'browser' | 'librosa' | 'earshot';
   duration: number;
   bpm: number;
+  key?: number; // file-level key: 0-11 major C..B, 12-23 minor (browser analysis only)
   beats: number[]; // seconds
   downbeats: number[];
   sections: Section[];
