@@ -84,7 +84,9 @@ def run_one(task):
             'bpm': float(np.atleast_1d(tempo)[0]), 'beats': beats.tolist(), 'onsets': onsets.tolist(),
             'key': lib_key, 'key_name': key_name(lib_key), 'ms': (time.time() - tl) * 1000,
         }
-        out.write_text(json.dumps({'id': tid, 'psym': psym, 'librosa': lib}))
+        part = out.with_suffix('.part')  # write-then-rename, so a killed run never leaves a truncated result
+        part.write_text(json.dumps({'id': tid, 'psym': psym, 'librosa': lib}))
+        part.replace(out)
         return tid, 'ok', time.time() - t0
     except Exception:
         (CACHE / ds / 'errors').mkdir(parents=True, exist_ok=True)

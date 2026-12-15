@@ -28,8 +28,10 @@ def ballroom(root: Path):
 
 def _key_label(txt: str):
     # GiantSteps+ labels look like "F minor aeolian"; keep tonic + major/minor, drop "X" and "other"
+    # ("D_ major | B_ minor" style double labels are ambiguous and dropped too)
+    import re
     t = txt.split()
-    if len(t) >= 2 and t[1] in ('major', 'minor'):
+    if '|' not in txt and len(t) >= 2 and re.fullmatch(r'[A-G][#b]?', t[0]) and t[1] in ('major', 'minor'):
         return f'{t[0]} {t[1]}'
     return None
 

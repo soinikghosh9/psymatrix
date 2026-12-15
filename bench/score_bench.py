@@ -38,7 +38,8 @@ def paired(a, b, binary=False):
     else:
         d = a - b
         p = float(stats.wilcoxon(d).pvalue) if np.any(d != 0) else 1.0
-    return {'diff': mean, 'ci': [lo, hi], 'p': float(p)}
+    return {'diff': mean, 'ci': [lo, hi], 'p': float(p), 'median_diff': float(np.median(a - b)),
+            'better': int((a > b).sum()), 'worse': int((a < b).sum())}
 
 
 def tempo_acc(est, ref):
@@ -122,7 +123,8 @@ def main():
                     s = f"{e['mean']:.3f} [{e['ci'][0]:.3f}, {e['ci'][1]:.3f}]"
                     if 'vs_librosa' in e:
                         d = e['vs_librosa']
-                        s += f"; Δ {d['diff']:+.3f} [{d['ci'][0]:+.3f}, {d['ci'][1]:+.3f}], p={d['p']:.2g}"
+                        s += (f"; Δ {d['diff']:+.3f} [{d['ci'][0]:+.3f}, {d['ci'][1]:+.3f}], p={d['p']:.2g}, "
+                              f"better/worse on {d['better']}/{d['worse']} files")
                     cells.append(s)
                 md.append(f'| {sysname} | ' + ' | '.join(cells) + ' |')
     (HERE / 'results.json').write_text(json.dumps(out, indent=1), encoding='utf-8')
