@@ -42,6 +42,6 @@
 
 | system | weighted | correct |
 |---|---|---|
-| psym_live_majority | 0.436 [0.399, 0.474]; Δ -0.185 [-0.234, -0.136], p=2.5e-11, better/worse on 81/206 files | 0.294 [0.254, 0.334]; Δ -0.216 [-0.271, -0.160], p=2.2e-13, better/worse on 47/150 files |
-| psym_live_last | 0.383 [0.346, 0.420]; Δ -0.238 [-0.288, -0.188], p=1.5e-17, better/worse on 81/224 files | 0.248 [0.210, 0.288]; Δ -0.263 [-0.315, -0.208], p=1.7e-18, better/worse on 39/164 files |
-| librosa_chroma_kk | 0.621 [0.581, 0.660] | 0.511 [0.466, 0.555] |
+| psym_live_majority | 0.436 [0.399, 0.474]; Δ -0.185 [-0.234, -0.136], p=2.5e-11, better/worse on 81/206 files | 0.311 [0.271, 0.353]; Δ -0.246 [-0.303, -0.187], p=1.5e-15, better/worse on 49/166 files |
+| psym_live_last | 0.383 [0.346, 0.420]; Δ -0.238 [-0.288, -0.188], p=1.5e-17, better/worse on 81/224 files | 0.263 [0.223, 0.303]; Δ -0.294 [-0.349, -0.239], p=3.8e-21, better/worse on 40/180 files |
+| librosa_chroma_kk | 0.621 [0.581, 0.660] | 0.557 [0.513, 0.603] |

@@ -85,7 +85,7 @@ music.** They check that the DSP does what it is designed to do.
 
 | Check | Result |
 |---|---|
-| DSP cost (Node, one core) | 0.41 ms per 10.7 ms hop, 25x real time |
+| DSP cost (Node, one core) | 0.38 ms per 10.7 ms hop, 27x real time (0.36-0.41 ms across runs) |
 | Key at the end of 4 sections (C, Am, C, E) | 4/4 correct |
 | Spectral-peak pitch, 37 tones 110-880 Hz | median 0.33 cents, p95 1.21 cents |
 | YIN f0, same tones | median 0.02 cents, p95 0.20 cents |
@@ -118,32 +118,35 @@ mean [95% CI], then on how many files Psymatrix is better/worse.
 | GTZAN (998) | beats, AMLt | 0.571 [0.551, 0.591] | 0.755 [0.732, 0.777] | **0.804** [0.787, 0.822] | offline −0.050 [−0.071, −0.029] |
 | GTZAN (998) | tempo, Acc1 (±4%) | 0.589 [0.558, 0.619] | 0.616 [0.586, 0.646] | **0.684** [0.654, 0.713] | offline −0.068 [−0.095, −0.041] |
 | GTZAN (998) | tempo, Acc2 | 0.777 [0.749, 0.802] | 0.798 [0.773, 0.823] | **0.877** [0.857, 0.897] | offline −0.079 [−0.103, −0.055] |
-| GiantSteps Key (476) | key, MIREX weighted score | 0.436 [0.399, 0.474] (majority); 0.383 (last frame) | — | **0.621** [0.581, 0.660] (librosa chroma + KK) | live −0.185 [−0.234, −0.136] |
-| GiantSteps Key (476) | key, exact | 0.294 [0.254, 0.334] | — | **0.511** [0.466, 0.555] | live −0.216 [−0.271, −0.160] |
+| GiantSteps+ Key (476) | key, MIREX weighted score | 0.436 [0.399, 0.474] (majority); 0.383 (last frame) | — | **0.621** [0.581, 0.660] (librosa chroma + KK) | live −0.185 [−0.234, −0.136] |
+| GiantSteps+ Key (476) | key, exact (enharmonics equal) | 0.311 [0.271, 0.353] | — | **0.557** [0.513, 0.603] | live −0.246 [−0.303, −0.187] |
 
 What this shows. Onsets are the strongest part: the live SuperFlux-style detector beats librosa's default onset
 detector on Leveau, but that set is only 17 excerpts. The offline beat grid matches librosa's beat tracker on mean
 F-measure on Ballroom and is better on two thirds of the files, but it fails harder when it fails (metrical-level and
 phase errors: lower CMLt). Tempo is the weakest part: both Psymatrix estimators lose to librosa on Ballroom. By style
 (offline vs librosa Acc1): Viennese Waltz 0.06 vs 0.54 (mostly neither the tempo nor an octave of it, so even Acc2
-fails), Rumba 0.57-0.80 vs 0.80-0.94 and Cha-cha-cha 0.80 vs 1.00 (tempo doubled or the grid drifts); Quickstep is
+fails), Rumba 0.57-0.80 vs 0.80-0.94 (tempo often doubled) and Cha-cha-cha 0.80 vs 1.00; Quickstep is
 halved by all three systems; the live tracker is the best of the three on Jive (0.77 vs 0.35). GTZAN repeats the
 pattern with more genre variety: librosa leads on beats and tempo, and the offline grid again wins more files than it
-loses on beat F but loses on the mean because of its larger failures. Key is clearly worse: on GiantSteps (EDM, mostly
-minor) the live key, with the same Krumhansl-Kessler profiles as the librosa-chroma baseline, is exact on 29% of
-tracks against 51%, with more errors a fifth away (18% vs 6% of tracks) and more unrelated keys (36% vs 23%). So the
-gap is in the chroma front end (long-frame FFT chroma with leaky integration) rather than the key profiles. The live tracker is
+loses on beat F but loses on the mean because of its larger failures. Key is clearly worse: on GiantSteps+ (EDM, mostly
+minor) the live key, with the same Krumhansl-Kessler profiles as the librosa-chroma baseline, is exact on 31% of
+tracks against 56%, with more errors a fifth away (18% vs 6% of tracks) and more unrelated keys (36% vs 23%). Since
+the profiles are the same, the gap should come from the chroma front end (long-frame FFT chroma with leaky
+integration) or from per-frame voting versus one file-level decision; that split has not been tested. The live tracker is
 causal and starts from nothing, so it is expected to trail the offline systems; it is scored on the same full files.
 
-Protocol (fixed before any results were seen; the DSP was not changed afterwards).
+Protocol (fixed before results were seen, with one exception noted under Datasets; the DSP was not changed).
 - Psymatrix runs the same `FeatureExtractor` and `structure.ts` code the app ships, in Node
   (`bench/psym_extract.ts`), on stereo audio resampled to 48 kHz (soxr HQ), the usual AudioContext rate.
   librosa gets mono 22.05 kHz with library defaults: `beat.beat_track`, `onset.onset_detect`.
 - Datasets: Ballroom (ISMIR 2004 audio, CPJKU beat annotations), all 698 files. GTZAN (Hugging Face mirror of
   `genres.tar.gz`; GTZAN-Rhythm beats and tempo as converted in TempoBeatDownbeat/gtzan_tempo_beat): 999 annotated
   files, `jazz.00054` cannot be decoded, so 998. Leveau onset set: the 17 labelled excerpts. GiantSteps Key with the
-  GiantSteps+ annotations (Zenodo 1095691): 600 tracks, of which 476 carry a single major/minor key; 124 labelled
-  "X", "other" or with two keys are excluded. One GiantSteps mp3 decodes only partly (truncated stream) and is kept.
+  GiantSteps+ annotations (Zenodo 1095691): 600 tracks, of which 476 carry a single major/minor key; excluded are 93 with
+  two keys ("D major | B minor"), 29 labelled "other" or "X" and 2 with malformed tonics. The two-key and
+  malformed-tonic exclusions were added after partial key scores had been seen, when the scorer rejected those
+  labels; they apply to both systems alike. One GiantSteps mp3 decodes only partly (truncated stream) and is kept.
 - Beats: `mir_eval.beat.evaluate` defaults (beats in the first 5 s ignored, F-measure window ±70 ms).
 - Tempo: one value per file. Live = median of the per-frame BPM over the second half of the file; offline = TrackMap
   BPM; librosa = `beat_track` tempo. Acc1 = within 4%; Acc2 also accepts ×2, ×3, ½, ⅓. Ballroom has no tempo file in

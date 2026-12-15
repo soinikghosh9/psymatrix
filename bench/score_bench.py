@@ -76,7 +76,8 @@ def score_file(task, ref, est):
         f, p, r = mir_eval.onset.f_measure(np.asarray(ref, float), np.asarray(est, float), window=0.05)
         return {'F': f, 'P': p, 'R': r}
     if task == 'key':
-        return {'weighted': mir_eval.key.weighted_score(ref, est), 'correct': float(ref == est)}
+        w = mir_eval.key.weighted_score(ref, est)
+        return {'weighted': w, 'correct': float(w == 1.0)}  # enharmonic-safe (Db == C#)
 
 
 def main():

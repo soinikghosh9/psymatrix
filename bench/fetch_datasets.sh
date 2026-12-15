@@ -37,7 +37,7 @@ mkdir -p giantsteps_tempo && ( cd giantsteps_tempo
 say "giantsteps_tempo done"
 
 mkdir -p leveau && ( cd leveau
-  get http://perso.telecom-paristech.fr/grichard/Onset_Labellizer/Leveau.zip Leveau.zip && unzip -qo Leveau.zip )
+  get http://perso.telecom-paristech.fr/grichard/Onset_Labellizer/Leveau.zip Leveau.zip && unzip -qo Leveau.zip && cd Leveau && unzip -qo sounds.zip -d sounds && unzip -qo goodlabels.zip -d goodlabels )
 say "leveau done"
 
 mkdir -p gtzan && ( cd gtzan
