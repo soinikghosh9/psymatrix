@@ -94,6 +94,7 @@ PSYM_SYSTEMS = {
 
 
 def compare(root, old, new, split, datasets):
+    sys.stdout.reconfigure(encoding='utf-8')
     def load(tag, ds, tid):
         f = CACHE / ds / f'{tid}.json' if tag == 'v1' else CACHE / 'v2' / tag / ds / f'{tid}.json'
         return json.loads(f.read_text()) if f.exists() else None
@@ -139,6 +140,13 @@ def compare(root, old, new, split, datasets):
                 md.append(f'| {sysname} {old} | ' + ' | '.join(cells_o) + ' |')
                 md.append(f'| {sysname} {new} | ' + ' | '.join(cells_n) + ' |')
                 md.append(f'| {sysname} Δ new−old, better/worse | ' + ' | '.join(cells_d) + ' |')
+                cells_l = []
+                for m in metrics:
+                    d = paired(per[(sysname, new)][m], per[('librosa', 'v1')][m], binary=task == 'tempo')
+                    res[f'{sysname}/{m}']['new_minus_librosa'] = d
+                    cells_l.append(f"{d['diff']:+.3f} [{d['ci'][0]:+.3f}, {d['ci'][1]:+.3f}], p={d['p']:.2g}, "
+                                   f"{d['better']}/{d['worse']}")
+                md.append(f'| {sysname} Δ {new}−librosa, better/worse | ' + ' | '.join(cells_l) + ' |')
             lv = [boot_ci(per[('librosa', 'v1')][m]) for m in metrics]
             md.append('| librosa (reference) | ' + ' | '.join(f'{e[0]:.3f} [{e[1]:.3f}, {e[2]:.3f}]' for e in lv) + ' |')
             out[f'{ds}/{task}'] = {'n': n, 'results': res}
