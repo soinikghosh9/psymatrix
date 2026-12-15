@@ -1,0 +1,87 @@
+{
+ "structure_live": {
+  "dsp_ms_per_hop": 0.383,
+  "realtime_factor": 27.3,
+  "onset_vs_all_events_F": {
+   "f": 0.812933025404157,
+   "p": 0.9943502824858758,
+   "r": 0.6875
+  },
+  "kick_vs_drum_beats_F": {
+   "f": 0.8421052631578948,
+   "p": 0.7272727272727273,
+   "r": 1
+  },
+  "beat_F_after_8s": {
+   "f": 0.6877828054298641,
+   "p": 0.6909090909090909,
+   "r": 0.6846846846846847
+  },
+  "bpm_median_after_20s": 119.90998077392578,
+  "key_at_section_ends": [
+   {
+    "truth": "Cmaj",
+    "est": "C"
+   },
+   {
+    "truth": "Amin",
+    "est": "Am"
+   },
+   {
+    "truth": "Cmaj",
+    "est": "C"
+   },
+   {
+    "truth": "Emaj",
+    "est": "E"
+   }
+  ]
+ },
+ "structure_offline": {
+  "bpm": 119.68,
+  "beat_F": {
+   "f": 0.7529411764705882,
+   "p": 0.7559055118110236,
+   "r": 0.75
+  },
+  "beat_F_drum_sections": {
+   "f": 0.9921259842519685,
+   "p": 1,
+   "r": 0.984375
+  },
+  "beat_F_A_sections": {
+   "f": 0.5,
+   "p": 0.5,
+   "r": 0.5
+  },
+  "downbeat_F": {
+   "f": 0.7619047619047619,
+   "p": 0.7741935483870968,
+   "r": 0.75
+  },
+  "boundaries_est": [
+   15.99,
+   32,
+   48
+  ],
+  "boundary_F_2s": {
+   "f": 1,
+   "p": 1,
+   "r": 1
+  },
+  "labels": [
+   "A@0.0 e=0.00",
+   "B@16.0 e=0.83",
+   "A@32.0 e=0.02",
+   "C@48.0 e=1.00"
+  ]
+ },
+ "tones": {
+  "peak_cents_median": 0.33,
+  "peak_cents_p95": 1.21,
+  "peak_frames": 3108,
+  "f0_cents_median": 0.02,
+  "f0_cents_p95": 0.2,
+  "f0_frames": 3108
+ }
+}

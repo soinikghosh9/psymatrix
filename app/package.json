@@ -1,0 +1,23 @@
+{
+  "name": "cymatics",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "validate": "esbuild tools/validate.ts --bundle --platform=node --outfile=tools/.validate.cjs --log-level=warning && node tools/.validate.cjs ../testdata"
+  },
+  "devDependencies": {
+    "@webgpu/types": "^0.1.74",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6"
+  },
+  "dependencies": {
+    "@tensorflow/tfjs": "^4.22.0",
+    "essentia.js": "^0.1.3",
+    "mp4-muxer": "^5.2.2"
+  }
+}

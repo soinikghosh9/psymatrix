@@ -1,0 +1,32 @@
+# dependencies and environments
+node_modules/
+sidecar/.venv/
+bench/.venv/
+__pycache__/
+*.pyc
+
+# build output
+app/dist/
+app/tools/.validate.cjs
+bench/.psym_extract.cjs
+
+# caches
+sidecar/cache/
+sidecar/install.log
+bench/cache/
+
+# large test media (regenerate with tools/make_test_tracks.py)
+app/public/test/
+testdata/*.wav
+testdata/*.mp4
+*.mp3
+*.flac
+
+# unused / truncated model downloads (only the *-musicnn-msd-2 heads are loaded)
+app/public/models/msd-musicnn-1-tfjs.zip
+app/public/models/msd-musicnn-1.json
+app/public/models/msd-tmp/
+
+# local tooling
+.claude/
+ggg.txt

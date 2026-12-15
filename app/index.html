@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <script>
+      // show the last hero frame instantly while the GPU starts (it is replaced by the live canvas within a second)
+      try { var p = localStorage.getItem('psymatrix.heroPoster'); if (p) document.documentElement.style.setProperty('--poster', 'url(' + p + ')'); } catch (e) {}
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Psymatrix</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="icon" href="data:," />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="stage"><canvas id="gfx"></canvas></div>
+
+    <header id="top" class="chrome">
+      <div class="brand"><span class="mark" aria-hidden="true"></span>Psymatrix</div>
+      <div class="track">
+        <span id="trackName">No source</span>
+        <span id="trackMeta" class="chip mono"></span>
+      </div>
+      <nav class="tools" aria-label="Panels">
+        <button class="icon" id="btnLooks" data-icon="grid" title="Looks (L)" aria-label="Looks"></button>
+        <button class="icon" id="btnInspector" data-icon="sliders" title="Inspector (I)" aria-label="Inspector"></button>
+        <button class="icon" id="btnAnalysis" data-icon="pulse" title="Analysis (H)" aria-label="Analysis"></button>
+        <button class="icon" id="btnKeys" data-icon="keyboard" title="Shortcuts (?)" aria-label="Shortcuts"></button>
+        <button class="icon" id="btnFull" data-icon="expand" title="Fullscreen (F)" aria-label="Fullscreen"></button>
+      </nav>
+    </header>
+
+    <section id="welcome" aria-label="Start">
+      <div class="welcome-inner">
+        <h1>Psymatrix</h1>
+        <p class="lede">Real-time cymatic and psychedelic visuals from any audio.</p>
+        <div class="alt-sources">
+          <button class="btn primary" data-src="file">Open audio file</button>
+          <button class="btn ghost" data-src="mic"><span data-icon="mic"></span>Microphone / line-in</button>
+          <button class="btn ghost" data-src="tab"><span data-icon="monitor"></span>Tab or system audio</button>
+          <button class="btn ghost" data-src="sample"><span data-icon="play"></span>Test track</button>
+        </div>
+        <p class="hint">Or drop a file anywhere. Keys: 1–6 looks · Space play/pause · L looks · I inspector · H analysis · ? all shortcuts</p>
+        <p id="err" class="error" role="alert"></p>
+      </div>
+    </section>
+
+    <aside id="looks" class="drawer left" aria-label="Looks" hidden>
+      <div class="drawer-head"><h2>Looks</h2><span class="spacer"></span><button class="icon" data-close="looks" data-icon="close" aria-label="Close"></button></div>
+      <div id="lookGrid" class="look-list"></div>
+    </aside>
+
+    <aside id="inspector" class="drawer" aria-label="Inspector" hidden>
+      <div class="drawer-head"><h2>Inspector</h2><span class="spacer"></span><button class="icon" data-close="inspector" data-icon="close" aria-label="Close"></button></div>
+      <div class="drawer-body">
+        <h3>Look</h3>
+        <div class="row"><span class="lbl">Variant</span><div class="seg" id="segVariant"><button data-v="0">A</button><button data-v="1">B</button><button data-v="2">C</button></div></div>
+        <div class="row col"><span class="lbl">Palette</span><div id="swatches" class="swatches"></div></div>
+        <div class="row"><span class="lbl">Auto scenes</span><button class="toggle" id="tglAuto" aria-label="Auto scenes"></button></div>
+
+        <h3>Physics</h3>
+        <div class="row"><span class="lbl">Plate</span><div class="seg" id="segPlate"><button data-v="square">Square</button><button data-v="circle">Circular</button></div></div>
+        <div class="row"><span class="lbl" title="Kirchhoff: the forced response of a real free-edge plate driven near its centre (all modes, real Hz). Classic: one idealised mode per pitch">Plate model</span><div class="seg" id="segModel"><button data-v="kirchhoff">Kirchhoff</button><button data-v="classic">Classic</button></div></div>
+        <div class="row phys"><span class="lbl" title="Sets the eigenfrequencies in Hz: f = λ/(2πa²)·√(D/ρh)">Material</span><div class="seg" id="segMaterial"><button data-v="steel">Steel</button><button data-v="alu">Alu</button><button data-v="brass">Brass</button></div></div>
+        <div class="row phys"><span class="lbl" title="Loss factor η: low = sharp resonances that snap between figures; high = smooth blends">Damping η</span><input type="range" id="rngEta" min="0.005" max="0.08" step="0.005" /><span class="val mono" id="valEta"></span></div>
+        <div class="row phys"><span class="lbl" title="Scales every plate frequency (like a smaller or thicker plate). The fundamental is shown">Tuning</span><input type="range" id="rngTune" min="-2" max="2" step="0.1" /><span class="val mono" id="valTune"></span></div>
+        <div class="row classic"><span class="lbl" title="Square plate: f = f0 (m² + n²). Lower f0 gives higher-order patterns">Plate f₀</span><input type="range" id="rngF0" min="1" max="12" step="0.5" /><span class="val mono" id="valF0"></span></div>
+        <div class="row"><span class="lbl" title="Modal: forced at each eigenfrequency. Faraday: gravity modulated at twice the frequency, patterns grow by parametric instability">Water drive</span><div class="seg" id="segDrive"><button data-v="modal">Modal</button><button data-v="faraday">Faraday</button></div></div>
+        <div class="row"><span class="lbl">Grains</span><div class="seg" id="segGrains"><button data-v="300000">300k</button><button data-v="600000">600k</button><button data-v="1000000">1M</button><button data-v="2000000">2M</button></div></div>
+
+        <h3>Motion</h3>
+        <div class="row"><span class="lbl">Intensity</span><input type="range" id="rngIntensity" min="0" max="1" step="0.01" /><span class="val mono" id="valIntensity"></span></div>
+        <div class="row"><span class="lbl">Trails</span><input type="range" id="rngTrails" min="0" max="1.5" step="0.05" /><span class="val mono" id="valTrails"></span></div>
+        <div class="row"><span class="lbl">Bloom</span><input type="range" id="rngBloom" min="0" max="2" step="0.05" /><span class="val mono" id="valBloom"></span></div>
+
+        <h3>Input</h3>
+        <div class="row"><span class="lbl">Microphone</span><select id="micSelect" class="sel"><option value="">System default</option></select></div>
+
+        <h3>Output</h3>
+        <div class="row"><span class="lbl">Render scale</span><div class="seg" id="segScale"><button data-v="0.5">50%</button><button data-v="0.75">75%</button><button data-v="1">100%</button></div></div>
+        <div class="row"><span class="lbl" title="Shift the visuals later (+) or earlier (-) relative to the sound">A/V offset</span><input type="range" id="rngAv" min="-100" max="150" step="5" /><span class="val mono" id="valAv"></span></div>
+
+        <h3>Performance</h3>
+        <dl class="kv mono" id="perfInfo"></dl>
+        <p class="note" id="gpuNote" hidden>The browser is rendering on the integrated GPU. To use the RTX 5070: Windows Settings › System › Display › Graphics › add Chrome (or Edge) › Options › High performance, then restart the browser.</p>
+
+        <h3>Intelligence</h3>
+        <dl class="kv mono" id="aiStatus"></dl>
+      </div>
+    </aside>
+
+    <aside id="analysis" class="panel floating" aria-label="Analysis" hidden>
+      <div class="panel-head"><h2>Analysis</h2><span class="spacer"></span><span id="fps" class="mono muted"></span></div>
+      <canvas id="spec"></canvas>
+      <div id="onsets" class="onsets mono"><span data-k="kick">kick</span><span data-k="snare">snare</span><span data-k="hat">hat</span><span data-k="beat">beat</span></div>
+      <dl class="kv mono" id="readouts"></dl>
+    </aside>
+
+    <footer id="dock" class="chrome">
+      <button id="play" class="round" data-icon="play" aria-label="Play or pause"></button>
+      <span id="tNow" class="mono time">0:00</span>
+      <div id="scrub"><canvas id="tl"></canvas></div>
+      <span id="tDur" class="mono time">0:00</span>
+      <div class="seg" id="segSource" aria-label="Source"><button data-src="file">File</button><button data-src="mic">Mic</button><button data-src="tab">Tab</button></div>
+      <div class="seg" id="segAspect" aria-label="Aspect"><button data-v="fill">Fill</button><button data-v="16:9">16:9</button><button data-v="9:16">9:16</button><button data-v="1:1">1:1</button></div>
+      <button id="rec" class="btn record"><span class="dot" aria-hidden="true"></span><span id="recLabel">Record</span></button>
+    </footer>
+
+    <div id="toast" aria-live="polite"></div>
+    <div id="notice" class="notice" role="alert" hidden><div class="notice-body"><span id="noticeText"></span><div id="noticeActions" class="notice-actions"></div></div><button class="icon" id="noticeClose" data-icon="close" aria-label="Dismiss"></button></div>
+    <div id="notice" class="notice" role="alert" hidden><span id="noticeText"></span><button class="icon" id="noticeClose" data-icon="close" aria-label="Dismiss"></button></div>
+
+    <div id="keys" class="modal" hidden>
+      <div class="panel">
+        <div class="panel-head"><h2>Shortcuts</h2><span class="spacer"></span><button class="icon" data-close="keys" data-icon="close" aria-label="Close"></button></div>
+        <dl class="keys-list">
+          <dt><kbd>1</kbd>–<kbd>6</kbd></dt><dd>Switch look</dd>
+          <dt><kbd>Space</kbd></dt><dd>Play / pause</dd>
+          <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Seek 5 s</dd>
+          <dt><kbd>V</kbd></dt><dd>Next variant</dd>
+          <dt><kbd>P</kbd></dt><dd>Next palette</dd>
+          <dt><kbd>G</kbd></dt><dd>Square / circular plate</dd>
+          <dt><kbd>A</kbd></dt><dd>Auto scenes</dd>
+          <dt><kbd>L</kbd> <kbd>I</kbd> <kbd>H</kbd></dt><dd>Looks, inspector, analysis</dd>
+          <dt><kbd>R</kbd></dt><dd>Record / stop</dd>
+          <dt><kbd>F</kbd></dt><dd>Fullscreen</dd>
+          <dt><kbd>Esc</kbd></dt><dd>Close panels</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div id="dropveil" aria-hidden="true"><span>Drop to play</span></div>
+    <input id="fileinput" type="file" accept="audio/*,video/*" hidden />
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
