@@ -347,12 +347,20 @@ User: every song looked the same, fast or slow. Cause: the figures used fixed ti
 
 ## Public release + public-dataset benchmarks (2026-12-15)
 - Release prep: `git init` (branch main, repo-local identity soinikghosh9 with GitHub noreply email), `.gitignore`,
-  AGPL-3.0 `LICENSE` (same text Essentia.js ships), `README.md`. `ggg.txt` kept on disk, gitignored. Not pushed.
+  AGPL-3.0 `LICENSE` (same text Essentia.js ships), `README.md`. `ggg.txt` was to stay on disk, gitignored, but was lost in the ~18:23 delete (see File recovery). Not pushed.
 - `bench/`: `psym_extract.ts` (Node harness: live FeatureExtractor + offline TrackMap per file, 48 kHz stereo),
   `run_bench.py` (14 workers, resumable cache in `bench/cache/<dataset>/`, status in `bench/cache/status.txt`),
   `score_bench.py` (mir_eval; bootstrap CIs; paired vs librosa) -> `bench/results.{json,md}`,
   `fetch_datasets.sh` (datasets live outside the repo, here `C:\Users\user\Datasets\mir`).
-- Ballroom (698 files) scored. GiantSteps Key/Tempo, Leveau, GTZAN: downloading / to run.
+- All runs finished 2026-12-15: Ballroom 698, GTZAN 998 (jazz.00054 undecodable), Leveau 17, GiantSteps Key 476
+  (of 600; X/other/double-key labels excluded). Table + protocol in README "Public datasets". Committed (a0feeae).
+- Headline: onsets beat librosa (Leveau F 0.76 vs 0.65, N=17); offline beats tie on Ballroom (F 0.724 vs 0.720),
+  trail on GTZAN (0.697 vs 0.760); tempo trails (Ballroom Acc1 0.556 vs 0.659); key clearly worse
+  (GiantSteps weighted 0.436 vs 0.621; more fifth errors -> chroma front end is the suspect).
+- Not run: GiantSteps Tempo (cp.jku.at serves ~10 KB/s; 10 of 664 mp3s fetched; downloads paused at the user's
+  request). Resume: `bash bench/fetch_datasets.sh C:/Users/user/Datasets/mir`, then run_bench + score_bench.
+- Next: push to GitHub as soinikghosh9 (needs the user's OK); README video; possible fixes later (key chroma,
+  tempo prior), which would need a fresh tune/test split rather than re-scoring these sets.
 - madmom: not installable (needs MSVC Build Tools; no Py3.12 Windows wheel). Böck onsets: request-only; Leveau instead.
 
 ## File recovery (2026-12-15, after accidental permanent delete at ~18:23)
