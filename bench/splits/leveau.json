@@ -1,0 +1,28 @@
+{
+"seed": 20261215,
+"dev_frac": 0.3,
+"strata": {
+"all": 17
+},
+"dev": [
+"jazz2",
+"pop1",
+"sax1",
+"synthbass1",
+"techno2"
+],
+"test": [
+"cello1",
+"clarinet1",
+"classic2",
+"classic3",
+"distguit1",
+"guitar2",
+"guitar3",
+"jazz3",
+"piano1",
+"rock1",
+"trumpet1",
+"violin2"
+]
+}
