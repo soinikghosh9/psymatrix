@@ -6,6 +6,8 @@ plates, a Cymascope-style water dish, spectral contour mandalas, psychedelic sha
 a hyperbolic "visionary lattice". Geometry follows the physics (plate eigenmodes, wave equation, Faraday forcing);
 colour and post effects are an artistic layer that never changes the geometry.
 
+![Psymatrix graphical abstract: audio in, live and offline analysis, director, WebGPU looks, and the benchmark against librosa](docs/abstract.png)
+
 ![looks](testdata/looks_v36.png)
 
 ## What it does
