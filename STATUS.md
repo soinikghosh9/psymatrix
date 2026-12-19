@@ -353,7 +353,7 @@ User: every song looked the same, fast or slow. Cause: the figures used fixed ti
   `score_bench.py` (mir_eval; bootstrap CIs; paired vs librosa) -> `bench/results.{json,md}`,
   `fetch_datasets.sh` (datasets live outside the repo, here `C:\Users\user\Datasets\mir`).
 - All runs finished 2026-12-15: Ballroom 698, GTZAN 998 (jazz.00054 undecodable), Leveau 17, GiantSteps Key 476
-  (of 600; X/other/double-key labels excluded). Table + protocol in README "Public datasets". Committed (a0feeae).
+  (of 600; X/other/double-key labels excluded). Table + protocol in README "Public datasets". Committed (6654cf6).
 - Headline: onsets beat librosa (Leveau F 0.76 vs 0.65, N=17); offline beats tie on Ballroom (F 0.724 vs 0.720),
   trail on GTZAN (0.697 vs 0.760); tempo trails (Ballroom Acc1 0.556 vs 0.659); key clearly worse
   (GiantSteps weighted 0.436 vs 0.621; more fifth errors -> chroma front end is the suspect).
@@ -381,9 +381,9 @@ User: every song looked the same, fast or slow. Cause: the figures used fixed ti
 - Not recoverable: git history (never pushed; `git init` not redone), `ggg.txt`.
 
 ## v2 analysis improvements (2026-12-16) — handoff
-- Done: splits (`bench/splits/`, aa9ce70); DSP v2 (6e855d8): peak-picked chroma + file-level key in TrackMap,
+- Done: splits (`bench/splits/`, 05f2e80); DSP v2 (29c9781): peak-picked chroma + file-level key in TrackMap,
   harmonic tempo ACF on kick/snare env + broadband flux (offline and live), phase keeps kick/snare env;
-  scorer `--compare --split` with paired vs-librosa row (022db89). README "v2 changes" has the test-split table.
+  scorer `--compare --split` with paired vs-librosa row (90d31ad). README "v2 changes" has the test-split table.
 - Test split (scored once, all three changes kept): offline tempo Acc1 Ballroom 0.564 -> 0.715, GTZAN 0.610 -> 0.719
   (both now above librosa); offline beat F 0.730 -> 0.784 / 0.688 -> 0.733 (GTZAN still -0.030 vs librosa);
   live beat F +0.038 / +0.026, live Acc1 +0.105 / +0.090; key weighted 0.428 -> 0.595 file-level (librosa 0.614,

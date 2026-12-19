@@ -108,7 +108,7 @@ Real music, public annotations, scored with [mir_eval](https://github.com/mir-ev
 95% bootstrap CIs (10,000 resamples). Δ is the paired per-file difference against librosa on the same files:
 mean [95% CI], then on how many files Psymatrix is better/worse.
 
-Table produced by commit 277c452 (v1 DSP) on the full sets; HEAD no longer reproduces it (see "v2 changes" below).
+Table produced by commit 53683e3 (v1 DSP) on the full sets; HEAD no longer reproduces it (see "v2 changes" below).
 
 | Dataset (files) | Task, metric | Psymatrix live (causal) | Psymatrix offline TrackMap | librosa 1.0.1 defaults | Δ best Psymatrix − librosa |
 |---|---|---|---|---|---|
@@ -177,7 +177,7 @@ then `python bench/run_bench.py <dir>` and `python bench/score_bench.py <dir>`.
 
 Three DSP changes were tuned on a fixed 30% dev split and scored once on the held-out 70% test split
 (`bench/splits/`, seed 20261215, stratified by Ballroom style, GTZAN genre and GiantSteps+ mode). Table: v1
-(commit 277c452) against v2 (commit 022db89) on the same test files, paired. Full rows in
+(commit 53683e3) against v2 (commit 90d31ad) on the same test files, paired. Full rows in
 [bench/results_test_v1_vs_v2final.md](bench/results_test_v1_vs_v2final.md).
 
 1. Chroma from spectral peaks only (local maxima above 10% of the frame maximum), not every FFT bin. The live key uses
